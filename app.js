@@ -43,11 +43,34 @@ if(fine&&!reduce){
 }
 const UP='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
 const tb=document.createElement('button');tb.type='button';tb.className='top';tb.innerHTML=UP;tb.setAttribute('aria-label','Наверх');tb.onclick=()=>smoothTo(0);document.body.appendChild(tb);
-const pr=document.createElement('div');pr.className='prog';pr.setAttribute('aria-hidden','true');hd.appendChild(pr);
+const pr=document.createElement('div');pr.className='prog';pr.setAttribute('aria-hidden','true');document.body.appendChild(pr);
 let tk=false;
-function frame(){tk=false;const y=scrollY,m=maxY();root.style.setProperty('--sy',Math.min(y,1400));pr.style.setProperty('--p',m?(y/m).toFixed(4):0);tb.classList.toggle('on',y>600);hd.classList.toggle('sc',y>20)}
+let ly=scrollY;
+function frame(){tk=false;const y=scrollY,m=maxY(),dy=y-ly;ly=y;
+  if(y>420&&dy>5&&!nv.classList.contains('open'))hd.classList.add('hide');else if(dy<-5||y<320)hd.classList.remove('hide');
+  root.style.setProperty('--sy',Math.min(y,1400));pr.style.setProperty('--p',m?(y/m).toFixed(4):0);tb.classList.toggle('on',y>600);hd.classList.toggle('sc',y>20)}
 addEventListener('scroll',()=>{if(!tk){tk=true;requestAnimationFrame(frame)}},{passive:true});addEventListener('resize',frame);frame();
+hd.addEventListener('focusin',()=>hd.classList.remove('hide'));
+/* бегущая строка ускоряется, пока вы листаете страницу */
+const mq=document.querySelector('.mq div');let vel=0,my=scrollY,mrun=false;
+function mtick(){const y=scrollY;vel+=(Math.abs(y-my)-vel)*.08;my=y;const a=mq.getAnimations()[0];if(a)a.playbackRate=1+Math.min(vel/5,6);if(vel>.05)requestAnimationFrame(mtick);else{mrun=false;if(a)a.playbackRate=1}}
+if(mq&&!reduce)addEventListener('scroll',()=>{if(!mrun){mrun=true;my=scrollY;requestAnimationFrame(mtick)}},{passive:true});
 })();
+/* ---------- плавный переход между страницами ---------- */
+if(!matchMedia('(prefers-reduced-motion:reduce)').matches){
+  document.addEventListener('click',e=>{
+    const a=e.target.closest&&e.target.closest('a[href]');
+    if(!a||e.defaultPrevented||e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||a.target||a.hasAttribute('download'))return;
+    let u;try{u=new URL(a.href,location.href)}catch(x){return}
+    if(u.origin!==location.origin||!/(\.html?|\/)$/.test(u.pathname))return;
+    if(u.pathname===location.pathname&&u.search===location.search)return;
+    e.preventDefault();document.documentElement.classList.add('leave');setTimeout(()=>{location.href=a.href},240);
+  });
+  addEventListener('pageshow',e=>{if(e.persisted)document.documentElement.classList.remove('leave')});
+}
+/* ---------- подсветка карточки следует за курсором ---------- */
+document.addEventListener('pointermove',e=>{const c=e.target.closest&&e.target.closest('.card');if(!c)return;const r=c.getBoundingClientRect();c.style.setProperty('--mx',(e.clientX-r.left)+'px');c.style.setProperty('--my',(e.clientY-r.top)+'px')},{passive:true});
+
 /* Форма: если сайт открыт через наш Node-сервер — отправляем на /api/contact, иначе открываем письмо (mailto) */
 const cf=document.getElementById('cf');
 async function sendApi(data){
